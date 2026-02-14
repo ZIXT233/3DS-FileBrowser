@@ -230,6 +230,7 @@
         if (updates.quickAccess != null) quickAccessList = updates.quickAccess;
         applyTranslations();
         renderQuickAccess();
+        if (updates.language != null) renderBreadcrumb();
         updateLangButtons();
         refreshStorage();
         if (typeof onDone === 'function') onDone();

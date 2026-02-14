@@ -2,6 +2,8 @@
 
 A HTTP file manager for **Nintendo 3DS**. Run the app on your 3DS, connect from a phone or PC on the same Wi‑Fi, and browse, upload, download, and manage files on the SD card via a web interface.
 
+![Preview](preview.png)
+
 ## Features
 
 - **Browse** – List directories and files on SD card and romfs; sort by name, size, or modification date; search in current directory

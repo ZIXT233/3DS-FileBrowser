@@ -18,6 +18,10 @@ public:
     static void set_router(Router* r);
     static struct sockaddr_in* get_addr();
     static bool is_running();
+    /** 每帧调用：处理 Home 挂起恢复后网络重连（APT ONSUSPEND 时关闭 socket/SOC，ONRESTORE 后重连） */
+    static void poll_suspend_resume(void);
+    /** APT hook 在 ONSUSPEND 时调用（仅设 running=false 并 close server_fd） */
+    static void on_apt_suspend(void);
     static void network_loop(void* arg);
 
     /** 获取 multipart 上传进度。upload_id 为空时返回任意一个正在上传的；非空时只返回该 id 对应的上传。 */
@@ -27,6 +31,8 @@ public:
     static void draw_top_screen(void);
 
 private:
+    static void teardown_network_after_suspend(void);
+    static bool init_network_after_restore(void);
     static u32* socket_buffer;
     static int server_fd;
     static struct sockaddr_in server_addr;

@@ -40,6 +40,7 @@ int main(int argc, char* argv[]) {
     HttpServer::set_router(app_router());
 
     while (aptMainLoop()) {
+        HttpServer::poll_suspend_resume();
         C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
         HttpServer::draw_top_screen();
         C3D_FrameEnd(0);

@@ -77,6 +77,10 @@ static void file_op_worker(void* arg) {
         }
         LOG_APP_ALWAYS("file_op worker done: op=%s ret=%d", op_name, ret);
 
+        /* 挂起恢复时 teardown 会 connection_close(c)，fd=-1、resp_buf 已释放；若仍写入会 use-after-free */
+        if (c->fd < 0 || c->state != CONN_STATE_WAITING_WORKER || !c->resp_buf)
+            continue;
+
         cJSON* root = nullptr;
         int status = 200;
         if (ret == 0) {

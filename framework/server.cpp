@@ -115,6 +115,18 @@ void HttpServer::draw_top_screen(void) {
 /* 无传输时 poll 超时；单位 ms */
 #define POLL_TIMEOUT_MS 100
 
+/* Home 挂起/恢复：ONSUSPEND 时关闭 socket 并设 s_suspended，主循环里 teardown 后设 s_need_reinit；恢复后重连 */
+static int s_port = 8080;
+static aptHookCookie s_aptHookCookie;
+static volatile bool s_suspended = false;
+static volatile bool s_need_reinit = false;
+
+static void handleAPTHook(APT_HookType type, void* param) {
+    (void)param;
+    if (type == APTHOOK_ONSUSPEND)
+        HttpServer::on_apt_suspend();
+}
+
 u32* HttpServer::socket_buffer = nullptr;
 int HttpServer::server_fd = -1;
 struct sockaddr_in HttpServer::server_addr = {};
@@ -216,6 +228,7 @@ bool HttpServer::get_upload_progress(const char* upload_id, std::size_t* out_rec
 }
 
 bool HttpServer::init(int port) {
+    s_port = port;
     hidInit();
     gfxInitDefault();
     gfxSetDoubleBuffering(GFX_TOP, false);
@@ -329,11 +342,13 @@ bool HttpServer::init(int port) {
         return false;
     }
 
+    aptHook(&s_aptHookCookie, handleAPTHook, nullptr);
     return true;
 }
 
 void HttpServer::destroy() {
     LOG_ALWAYS("shutting down");
+    aptUnhook(&s_aptHookCookie);
     running = false;
     if (server_fd >= 0) {
         shutdown(server_fd, SHUT_RDWR);
@@ -373,4 +388,112 @@ struct sockaddr_in* HttpServer::get_addr() {
 
 bool HttpServer::is_running() {
     return running;
+}
+
+void HttpServer::on_apt_suspend(void) {
+    running = false;
+    if (server_fd >= 0) {
+        shutdown(server_fd, SHUT_RDWR);
+        close(server_fd);
+        server_fd = -1;
+    }
+    s_suspended = true;
+}
+
+void HttpServer::teardown_network_after_suspend(void) {
+    if (network_thread) {
+        threadJoin(network_thread, U64_MAX);
+        threadFree(network_thread);
+        network_thread = nullptr;
+    }
+    for (int i = 0; i < MAX_CONNECTIONS; i++)
+        connection_close(&s_connections[i]);
+    s_conn_count = 0;
+    NDMU_UnlockState();
+    NDMU_LeaveExclusiveState();
+    socExit();
+    if (socket_buffer) {
+        free(socket_buffer);
+        socket_buffer = nullptr;
+    }
+    server_fd = -1;
+}
+
+bool HttpServer::init_network_after_restore(void) {
+    socket_buffer = (u32*)memalign(SOC_ALIGN, SOC_BUFFERSIZE);
+    if (!socket_buffer) return false;
+    if (R_FAILED(NDMU_EnterExclusiveState(NDM_EXCLUSIVE_STATE_INFRASTRUCTURE))) {
+        free(socket_buffer);
+        socket_buffer = nullptr;
+        return false;
+    }
+    NDMU_LockState();
+    if (socInit(socket_buffer, SOC_BUFFERSIZE) != 0) {
+        NDMU_UnlockState();
+        NDMU_LeaveExclusiveState();
+        free(socket_buffer);
+        socket_buffer = nullptr;
+        return false;
+    }
+    server_fd = socket(AF_INET, SOCK_STREAM, IPPROTO_IP);
+    if (server_fd < 0) {
+        socExit();
+        NDMU_UnlockState();
+        NDMU_LeaveExclusiveState();
+        free(socket_buffer);
+        socket_buffer = nullptr;
+        return false;
+    }
+    memset(&server_addr, 0, sizeof(server_addr));
+    server_addr.sin_family = AF_INET;
+    server_addr.sin_port = htons((u16)s_port);
+    server_addr.sin_addr.s_addr = gethostid();
+    if (bind(server_fd, (struct sockaddr*)&server_addr, sizeof(server_addr)) != 0) {
+        close(server_fd);
+        server_fd = -1;
+        socExit();
+        NDMU_UnlockState();
+        NDMU_LeaveExclusiveState();
+        free(socket_buffer);
+        socket_buffer = nullptr;
+        return false;
+    }
+    if (listen(server_fd, 5) != 0) {
+        close(server_fd);
+        server_fd = -1;
+        socExit();
+        NDMU_UnlockState();
+        NDMU_LeaveExclusiveState();
+        free(socket_buffer);
+        socket_buffer = nullptr;
+        return false;
+    }
+    running = true;
+    (void)snprintf(s_urlBuf, sizeof(s_urlBuf), "http://%s:%d/", inet_ntoa(server_addr.sin_addr), s_port);
+    LOG_ALWAYS("listening again on %s:%d (after resume)", inet_ntoa(server_addr.sin_addr), s_port);
+    network_thread = threadCreate(network_loop_entry, nullptr, 0x100000, 0x19, -2, false);
+    if (!network_thread) {
+        running = false;
+        close(server_fd);
+        server_fd = -1;
+        socExit();
+        NDMU_UnlockState();
+        NDMU_LeaveExclusiveState();
+        free(socket_buffer);
+        socket_buffer = nullptr;
+        return false;
+    }
+    return true;
+}
+
+void HttpServer::poll_suspend_resume(void) {
+    if (s_suspended) {
+        teardown_network_after_suspend();
+        s_suspended = false;
+        s_need_reinit = true;
+    }
+    if (s_need_reinit) {
+        if (init_network_after_restore())
+            s_need_reinit = false;
+    }
 }

@@ -23,7 +23,7 @@ static void fail_exit(const char* fmt, ...) {
 }
 
 int main(int argc, char* argv[]) {
-    int port = 8080;
+    int port = 80;
     if (argc >= 2) port = atoi(argv[1]);
     osSetSpeedupEnable(true);
 

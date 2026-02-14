@@ -7,13 +7,17 @@ $(error "Please set DEVKITARM in your environment. export DEVKITARM=<path to>dev
 endif
 
 TOPDIR ?= $(CURDIR)
+# 3DSX 在 Homebrew Launcher 中显示的名称与描述（smdhtool 用）
+APP_TITLE       := 3DS File Browser
+APP_DESCRIPTION := A HTTP file manager for Nintendo 3DS
+APP_AUTHOR      := ZIXT
 include $(DEVKITARM)/3ds_rules
 
 TARGET		:=	3ds-filebrowser
 BUILD		:=	build
 SOURCES		:=	framework app helper libs
 DATA		:=
-INCLUDES	:=	framework app helper libs citro2d/include
+INCLUDES	:=	framework app helper libs
 ASSETS		:=
 # ROMFS 目录（相对项目根），用于打包内置只读资源到 3DSX
 ROMFS		:=	romfs
@@ -27,7 +31,6 @@ CXXFLAGS	:= $(CFLAGS) -fno-rtti -fno-exceptions -std=gnu++11 -Wno-abi
 ASFLAGS	:=	-g $(ARCH)
 LDFLAGS	=	-specs=3dsx.specs -g $(ARCH) -Wl,-Map,$(notdir $*.map)
 LIBS	:= -lcitro2d -lcitro3d -lctru -lm
-# 上屏 citro2d 需要 libcitro2d/citro3d（若本仓库 libctru 无则用 DEVKITPRO）
 LIBDIRS	:= $(CTRULIB) $(DEVKITPRO)/libctru
 
 #---------------------------------------------------------------------------------
@@ -95,7 +98,7 @@ CIA_BANNER_WAV := $(TOPDIR)/meta/banner.wav
 CIA_ICN     := $(TOPDIR)/$(BUILD)/cia_icon.icn
 CIA_BNR     := $(TOPDIR)/$(BUILD)/cia_banner.bnr
 # 作者/发行商（主机菜单显示）：在 Makefile 改此处，或 make cia CIA_PUBLISHER="你的名字"
-CIA_PUBLISHER ?= 3ds-filebrowser
+CIA_PUBLISHER ?= ZIXT
 # 标题版本（major.minor.micro，用于更新判断）：可 make cia CIA_VER_MAJOR=1 CIA_VER_MINOR=0 CIA_VER_MICRO=0
 CIA_VER_MAJOR ?= 1
 CIA_VER_MINOR ?= 0

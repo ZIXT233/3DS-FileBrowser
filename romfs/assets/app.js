@@ -11,7 +11,7 @@
       newShort: '新建',
       upload: '上传',
       language: '语言',
-      help: '帮助',
+      help: 'Github',
       storageDefault: '剩余 — / 总计 —',
       storageTitle: 'SD 卡空间',
       storageFree: '剩余',
@@ -87,7 +87,7 @@
       newShort: 'New',
       upload: 'Upload',
       language: 'Language',
-      help: 'Help',
+      help: 'Github',
       storageDefault: 'Free — / Total —',
       storageTitle: 'SD card space',
       storageFree: 'Free',
@@ -1540,8 +1540,7 @@
       }
     });
 
-    var linkHelp = document.getElementById('link-help');
-    if (linkHelp) linkHelp.addEventListener('click', function (e) { e.preventDefault(); showSnackbar(t('helpTip')); });
+    /* link-help: 外链到 Github，无需点击拦截 */
 
     function rejectDrag(e) {
       e.preventDefault();

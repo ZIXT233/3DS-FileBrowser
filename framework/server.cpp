@@ -116,7 +116,7 @@ void HttpServer::draw_top_screen(void) {
 #define POLL_TIMEOUT_MS 100
 
 /* Home 挂起/恢复：ONSUSPEND 时关闭 socket 并设 s_suspended，主循环里 teardown 后设 s_need_reinit；恢复后重连 */
-static int s_port = 8080;
+static int s_port = 80;
 static aptHookCookie s_aptHookCookie;
 static volatile bool s_suspended = false;
 static volatile bool s_need_reinit = false;
@@ -322,7 +322,8 @@ bool HttpServer::init(int port) {
     LOG_ALWAYS("listening on %s:%d (poll multiplexing)", inet_ntoa(server_addr.sin_addr), port);
 
     /* 上屏显示用：缓存当前地址，供每帧 draw_top_screen 绘制 */
-    (void)snprintf(s_urlBuf, sizeof(s_urlBuf), "http://%s:%d/", inet_ntoa(server_addr.sin_addr), port);
+    (void)snprintf(s_urlBuf, sizeof(s_urlBuf), (port == 80) ? "http://%s/" : "http://%s:%d/",
+        inet_ntoa(server_addr.sin_addr), port);
     s_topScreenReady = (s_topTarget != nullptr && s_textBuf != nullptr);
 
     /* 网络线程：1MB 栈；优先级 0x19（数值越小越高，主线程多为 0x18，略低一档以多拿时间片） */
@@ -469,7 +470,8 @@ bool HttpServer::init_network_after_restore(void) {
         return false;
     }
     running = true;
-    (void)snprintf(s_urlBuf, sizeof(s_urlBuf), "http://%s:%d/", inet_ntoa(server_addr.sin_addr), s_port);
+    (void)snprintf(s_urlBuf, sizeof(s_urlBuf), (s_port == 80) ? "http://%s/" : "http://%s:%d/",
+        inet_ntoa(server_addr.sin_addr), s_port);
     LOG_ALWAYS("listening again on %s:%d (after resume)", inet_ntoa(server_addr.sin_addr), s_port);
     network_thread = threadCreate(network_loop_entry, nullptr, 0x100000, 0x19, -2, false);
     if (!network_thread) {
